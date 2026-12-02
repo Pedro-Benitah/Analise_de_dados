@@ -16,6 +16,11 @@ Projeto da atividade **PROJETO DASHBOARD** (Dependência Estatística e Probabil
 | `spotify_churn_dataset.csv` | Dados de entrada (ver "Fonte e licença") |
 | [`requirements.txt`](requirements.txt) | Dependências do painel, com as versões testadas |
 | [`requirements-notebook.txt`](requirements-notebook.txt) | Dependências do painel e do Jupyter para executar o notebook |
+| [`requirements-dev.txt`](requirements-dev.txt) | Dependências do notebook e do pytest, usadas na verificação |
+| [`tests/`](tests) | Testes automatizados da análise (`test_analise.py`) e do painel (`test_app.py`) |
+| [`scripts/verificar.py`](scripts/verificar.py) | Comando único de verificação: testes e notebook executado do zero |
+| [`.github/workflows/verificacao.yml`](.github/workflows/verificacao.yml) | CI no GitHub Actions: roda a verificação a cada push e pull request no `master` |
+| [`.streamlit/config.toml`](.streamlit/config.toml) | Tema do painel (claro, cor primária `#0072B2`) |
 
 O painel e o notebook chamam as mesmas funções de `analise.py`. Assim, os números coincidem quando a amostra é a mesma.
 
@@ -38,6 +43,35 @@ Para executar o notebook do zero, com kernel limpo:
 python -m jupyter nbconvert --to notebook --execute --inplace Norm.ipynb
 ```
 
+## Verificação
+
+Com as dependências de desenvolvimento instaladas, um único comando roda tudo:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python scripts/verificar.py
+```
+
+O script roda o pytest e executa o notebook do zero em uma pasta temporária, sem alterar o `Norm.ipynb` versionado. Se alguma etapa falhar, termina com código diferente de 0. O mesmo comando roda no GitHub Actions a cada push e pull request no `master` (aba **Actions** do repositório).
+
+Os testes cobrem:
+
+- **Análise:**
+  - validação do esquema e das variáveis criadas;
+  - relação entre plano, escuta offline e anúncios;
+  - t de Welch e qui-quadrado conferidos contra `scipy`;
+  - correção de Holm;
+  - recortes vazios ou sem variação;
+  - reprodutibilidade da regressão com semente 42;
+  - ausência de vazamento de variáveis;
+  - ordem dos intervalos de previsão.
+- **Painel (Streamlit `AppTest`):**
+  - abertura sem exceções;
+  - indicadores da amostra completa;
+  - filtro Plano = Free;
+  - recorte vazio com aviso;
+  - recorte pequeno com "n insuficiente".
+
 Ou abra-o interativamente com `python -m jupyter notebook Norm.ipynb`.
 
 ## Métodos
@@ -58,6 +92,12 @@ Ou abra-o interativamente com `python -m jupyter notebook Norm.ipynb`.
   - Previsão para novos usuários com IC da média e intervalo de predição (paramétrico e empírico).
 
 O painel mostra tabelas, gráficos e cálculos com rótulos neutros. A interpretação, as recomendações e as limitações ficam no notebook.
+
+**Escolhas visuais:**
+- Números em formato brasileiro (vírgula decimal).
+- Cores fixas e seguras para daltonismo (paleta Okabe-Ito): Ativo em azul, Cancelado em laranja.
+- O status sempre identificado também por rótulo, não só pela cor.
+- Nenhum elemento decorativo: cada gráfico responde a uma comparação ou a um diagnóstico do modelo.
 
 ## Escopo dos filtros
 
