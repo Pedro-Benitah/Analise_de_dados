@@ -109,7 +109,7 @@ with aba_geral:
         k1.metric("Usuários", formatar_numero(n_recorte, 0))
         k2.metric("Cancelamento", formatar_pct(taxa["taxa"]))
         k2.caption(f"IC95% (Wilson): {formatar_pct(taxa['ic_inf'])} a {formatar_pct(taxa['ic_sup'])}")
-        k3.metric("Escuta média", f"{formatar_numero(recorte['listening_time'].mean())} min/dia")
+        k3.metric("Escuta média (min/dia)", formatar_numero(recorte["listening_time"].mean()))
         k4.metric("Pulos (média)", formatar_pct(recorte["skip_rate"].mean()))
 
         variavel = st.selectbox(

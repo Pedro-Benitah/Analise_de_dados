@@ -46,7 +46,7 @@ def test_painel_completo():
     valores = metricas(app)
     assert valores["Usuários"] == "8.000"
     assert valores["Cancelamento"] == "25,9%"
-    assert valores["Escuta média"] == "154,1 min/dia"
+    assert valores["Escuta média (min/dia)"] == "154,1"
     assert legenda_amostra(app) == "Amostra: completa (n = 8.000)"
     assert AVISO_VAZIO not in [w.value for w in app.warning]
     assert len(tabela_testes(app)) == 7
