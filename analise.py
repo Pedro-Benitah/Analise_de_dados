@@ -222,6 +222,8 @@ def comparar_medias(df, coluna, identificador, tipo, pergunta, alfa=ALFA):
     m1, m0 = cancelados.mean(), ativos.mean()
     v1, v0 = cancelados.var(ddof=1), ativos.var(ddof=1)
     erro = np.sqrt(v1 / n1 + v0 / n0)
+    if erro == 0:
+        return _resultado_vazio(identificador, tipo, pergunta, teste, n1 + n0, "sem variação nos grupos")
     diferenca = m1 - m0
     gl = erro**4 / ((v1 / n1) ** 2 / (n1 - 1) + (v0 / n0) ** 2 / (n0 - 1))
     t_estat = diferenca / erro
@@ -299,6 +301,8 @@ def comparar_proporcoes(df, identificador, tipo, pergunta, alfa=ALFA):
     diferenca = p1 - p2
     p_comum = (gratuito.sum() + pago.sum()) / (n1 + n2)
     erro_h0 = np.sqrt(p_comum * (1 - p_comum) * (1 / n1 + 1 / n2))
+    if erro_h0 == 0:
+        return _resultado_vazio(identificador, tipo, pergunta, teste, n1 + n2, "sem variação no cancelamento")
     z_estat = diferenca / erro_h0
     p = 2 * stats.norm.sf(abs(z_estat))
     erro = np.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
