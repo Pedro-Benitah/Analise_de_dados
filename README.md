@@ -1,71 +1,80 @@
-# Exploração de dados de churn
+# Hábitos de escuta e cancelamento em streaming
 
-Dashboard acadêmico para explorar cancelamento de usuários por plano, dispositivo e hábitos de escuta, usando **Pandas, Streamlit e Plotly**. O repositório também contém um notebook de análise exploratória.
+Projeto da atividade **PROJETO DASHBOARD** (Dependência Estatística e Probabilidade, CESUPA). O projeto tem um painel interativo em Streamlit e um notebook em Python com análise descritiva, testes de hipótese com intervalos de confiança e regressão linear com previsão.
 
-**Escopo:** leitura de um CSV local, filtros interativos, estatísticas descritivas e gráficos. Não há pipeline ETL agendado, banco de dados, API de dados ou modelo preditivo implementado.
+**Pergunta:** os hábitos de escuta (tempo de escuta, taxa de pulos, músicas por dia) e o tipo de plano estão associados ao cancelamento? E esses hábitos preveem o tempo diário de escuta de um novo usuário melhor que uma estimativa ingênua?
 
-## O que explorar
+**Demonstração online:** _a publicar_
 
-- Filtrar por país, plano, dispositivo, gênero e status de cancelamento.
-- Comparar a proporção de cancelamento por plano e dispositivo.
-- Inspecionar distribuições de idade, tempo de escuta, anúncios e taxa de pulos.
-- Explorar a relação entre tempo de escuta e músicas por dia.
-
-## Executar o dashboard
-
-Use um ambiente virtual com Python compatível com as dependências. Execute os comandos na raiz do repositório:
-
-```bash
-python -m venv .venv
-# Linux/macOS
-source .venv/bin/activate
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
-
-Abra o endereço local informado pelo Streamlit, normalmente `http://localhost:8501`. O arquivo `spotify_churn_dataset.csv` precisa estar no diretório de execução; a aplicação não tem upload de arquivos.
-
-Para abrir o notebook, instale também suas dependências:
-
-```bash
-python -m pip install jupyter matplotlib numpy seaborn
-python -m jupyter notebook Norm.ipynb
-```
-
-As dependências atuais não estão fixadas por versão. Os comandos descrevem a instalação, mas não garantem um ambiente idêntico entre execuções.
-
-## Estrutura
+## Arquivos
 
 | Arquivo | Finalidade |
 | --- | --- |
-| [`app.py`](app.py) | Dashboard e filtros; carrega o CSV com Pandas. |
-| [`Norm.ipynb`](Norm.ipynb) | Inspeção de categorias, valores ausentes, distribuições e estatísticas. |
-| `spotify_churn_dataset.csv` | Arquivo de entrada utilizado no estudo. |
-| [`requirements.txt`](requirements.txt) | Dependências do dashboard, incluindo Statsmodels para a linha de tendência. |
+| [`analise.py`](analise.py) | Funções compartilhadas: carga, validação, engenharia de variáveis, testes, IC, regressão e previsão |
+| [`app.py`](app.py) | Painel Streamlit: filtros, visão geral, comparações com IC95%, testes de hipótese, regressão e previsão, qualidade dos dados |
+| [`Norm.ipynb`](Norm.ipynb) | Notebook executado: justificativas, resultados, interpretação, recomendações e limitações |
+| `spotify_churn_dataset.csv` | Dados de entrada (ver "Fonte e licença") |
+| [`requirements.txt`](requirements.txt) | Dependências do painel, com as versões testadas |
+| [`requirements-notebook.txt`](requirements-notebook.txt) | Dependências do painel e do Jupyter para executar o notebook |
 
-## Como interpretar as métricas
+O painel e o notebook chamam as mesmas funções de `analise.py`. Assim, os números coincidem quando a amostra é a mesma.
 
-- **Usuários filtrados:** quantidade de linhas após os filtros. A leitura como número de usuários únicos depende de validar a unicidade de `user_id`.
-- **Taxa de cancelamento:** média de `is_churned`, assumindo `0` para não cancelado e `1` para cancelado.
-- **Tempo médio de escuta:** média de `listening_time`. A unidade precisa ser confirmada na fonte original.
-- **Skip rate médio:** média de `skip_rate`, exibida como percentual; pressupõe valores na escala de 0 a 1.
+## Como executar
 
-Os gráficos mostram associações descritivas. Não demonstram causas de cancelamento nem desempenho de um modelo de previsão. Com um filtro sem linhas, os indicadores atuais podem exibir zero; isso deve ser interpretado como ausência de observações.
+Testado com **Python 3.11.9** no Windows. Na raiz do repositório:
 
-## Proveniência e limites dos dados
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-notebook.txt
+python -m streamlit run app.py
+```
 
-As notas em `app.py` citam o Kaggle e o nome *Spotify Analysis Dataset 2025*. O repositório não registra a URL exata, o autor, a licença ou um dicionário de dados da fonte. Por isso, a origem, a autorização de redistribuição e a natureza real ou sintética do CSV continuam pendentes de confirmação. Este estudo não representa dados oficiais do Spotify.
+No Linux/macOS, ative o ambiente com `source .venv/bin/activate`. O painel abre em `http://localhost:8501`. O CSV precisa estar no diretório de execução.
 
-Antes de redistribuir o CSV, publicar uma demonstração hospedada ou usar os resultados em uma decisão real, confirme a fonte e a licença. Não acrescente dados pessoais ou corporativos ao repositório.
+Para executar o notebook do zero, com kernel limpo:
 
-## Validação e próximos passos
+```powershell
+python -m jupyter nbconvert --to notebook --execute --inplace Norm.ipynb
+```
 
-Esta documentação foi conferida por leitura de `app.py`, `Norm.ipynb` e `requirements.txt`. Não foi realizada uma nova execução do dashboard ou do notebook nesta revisão. O repositório não inclui testes automatizados nem validações de esquema em execução.
+Ou abra-o interativamente com `python -m jupyter notebook Norm.ipynb`.
 
-Evoluções propostas, ainda não implementadas:
+## Métodos
 
-1. Registrar fonte, licença, unidades e significado das colunas.
-2. Validar esquema, nulos, duplicidades e domínio de `is_churned` antes de exibir métricas.
-3. Fixar versões e documentar um ambiente reproduzível.
-4. Criar uma ingestão versionada e um modelo SQL com consultas de agregação, como próxima etapa de engenharia de dados.
+- **Qualidade dos dados:** esquema, tipos, ausentes, duplicatas, unicidade de `user_id`, domínios e valores extremos (1,5 × IQR). Nenhuma linha precisou ser removida ou imputada. As justificativas estão no notebook.
+- **Engenharia de variáveis:** `min_por_musica`, `faixa_etaria`, `plano_pago` e `status`.
+- **Testes de hipótese (α = 0,05, bilaterais):**
+  - t de Welch, com Mann-Whitney como checagem de robustez.
+  - Qui-quadrado de independência.
+  - z para duas proporções.
+  - Tamanhos de efeito: g de Hedges, V de Cramér e h de Cohen.
+  - IC95% das diferenças e IC de Wilson para proporções.
+  - Correção de Holm separada para as famílias confirmatória (H1–H4) e exploratória (E1–E3).
+- **Regressão linear (OLS):**
+  - Desfecho: `listening_time` (min/dia). Preditores disponíveis no momento da previsão: músicas por dia, taxa de pulos, idade, plano e dispositivo.
+  - Treino/teste 80/20 com semente 42. R², MAE e RMSE no teste comparados com a referência "média do treino".
+  - Diagnóstico dos resíduos com Breusch-Pagan e Jarque-Bera.
+  - Previsão para novos usuários com IC da média e intervalo de predição (paramétrico e empírico).
+
+O painel mostra tabelas, gráficos e cálculos com rótulos neutros. A interpretação, as recomendações e as limitações ficam no notebook.
+
+## Escopo dos filtros
+
+- **Visão geral, Comparações e Testes de hipótese:** calculados sobre o recorte dos filtros. O painel informa o n da amostra usada e avisa quando o recorte está vazio ou quando um grupo tem menos de 30 observações.
+- **Regressão e previsão:** usa sempre a amostra completa, para que o modelo não mude a cada filtro.
+
+## Fonte e licença dos dados
+
+- **Fonte:** [Spotify Analysis Dataset 2025](https://www.kaggle.com/datasets/nabihazahid/spotify-dataset-for-churn-analysis), publicado no Kaggle por nabiha zahid.
+- **Licença:** Apache 2.0, conforme a página do Kaggle. O CSV é redistribuído aqui com essa atribuição.
+- **Natureza:** o autor descreve o conjunto como **gerado sinteticamente**. **Não são dados oficiais do Spotify** nem de usuários reais. Os resultados valem como exercício de método, não como evidência sobre o serviço real.
+- **Unidades declaradas na fonte:** `listening_time` em minutos por dia, `skip_rate` como fração de músicas puladas, `ads_listened_per_week` em anúncios por semana e `is_churned` (0 = ativo, 1 = cancelado).
+- **Conferência do arquivo:** o tamanho do arquivo no Kaggle (391,59 kB) é compatível com o deste repositório, considerando quebras de linha CRLF. O hash do arquivo do Kaggle não foi comparado.
+
+## Limitações
+
+- Dados sintéticos: as variáveis são praticamente independentes entre si, então era esperado não encontrar associações.
+- Estudo transversal e observacional: associações não indicariam causa.
+- O CSV não tem datas. Por isso, a previsão é feita para **novos usuários**, e não para períodos futuros.
+- `offline_listening` e `ads_listened_per_week` são determinados pelo plano e não podem ser separados dele.
