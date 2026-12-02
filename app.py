@@ -1,6 +1,5 @@
 import os
 
-import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -23,17 +22,50 @@ def obter_regressao(caminho):
     return an.ajustar_regressao(dados)
 
 
+CORES_STATUS = {"Ativo": "#0072B2", "Cancelado": "#E69F00"}
+ORDEM_STATUS = {"status": ["Ativo", "Cancelado"]}
+COR_PRINCIPAL = "#0072B2"
+COR_REFERENCIA = "#555555"
+
+
+def formatar_numero(valor, casas=1):
+    texto = f"{valor:,.{casas}f}"
+    return texto.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def formatar_pct(valor, casas=1):
+    return f"{formatar_numero(valor * 100, casas)}%"
+
+
 def formatar_p(valor):
     if pd.isna(valor):
         return "-"
-    return "< 0,001" if valor < 0.001 else f"{valor:.3f}"
+    return "< 0,001" if valor < 0.001 else formatar_numero(valor, 3)
+
+
+def tabela_br(tabela, casas=4):
+    return tabela.style.format(precision=casas, decimal=",", thousands=".", na_rep="-")
+
+
+def padronizar(figura, altura=None):
+    figura.update_layout(
+        separators=",.",
+        template="plotly_white",
+        font=dict(size=13),
+        title=dict(font=dict(size=16)),
+        legend_title_text="",
+        margin=dict(t=60, l=10, r=10, b=10),
+    )
+    if altura:
+        figura.update_layout(height=altura)
+    return figura
 
 
 def selo_amostra(n_recorte, n_total):
     if n_recorte == n_total:
-        st.caption(f"Amostra: completa (n = {n_total:,})".replace(",", "."))
+        st.caption(f"Amostra: completa (n = {formatar_numero(n_total, 0)})")
     else:
-        st.caption(f"Amostra: recorte dos filtros (n = {n_recorte:,} de {n_total:,})".replace(",", "."))
+        st.caption(f"Amostra: recorte dos filtros (n = {formatar_numero(n_recorte, 0)} de {formatar_numero(n_total, 0)})")
 
 
 st.title("Spotify Churn Dashboard")
@@ -74,11 +106,11 @@ with aba_geral:
     else:
         taxa = an.taxa_com_ic(recorte["is_churned"])
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Usuários no recorte", f"{n_recorte:,}".replace(",", "."))
-        k2.metric("Taxa de cancelamento", f"{taxa['taxa']:.1%}")
-        k2.caption(f"IC95% (Wilson): {taxa['ic_inf']:.1%} a {taxa['ic_sup']:.1%}")
-        k3.metric("Tempo médio de escuta", f"{recorte['listening_time'].mean():.1f} min/dia")
-        k4.metric("Taxa média de pulos", f"{recorte['skip_rate'].mean():.1%}")
+        k1.metric("Usuários", formatar_numero(n_recorte, 0))
+        k2.metric("Cancelamento", formatar_pct(taxa["taxa"]))
+        k2.caption(f"IC95% (Wilson): {formatar_pct(taxa['ic_inf'])} a {formatar_pct(taxa['ic_sup'])}")
+        k3.metric("Escuta média", f"{formatar_numero(recorte['listening_time'].mean())} min/dia")
+        k4.metric("Pulos (média)", formatar_pct(recorte["skip_rate"].mean()))
 
         variavel = st.selectbox(
             "Variável numérica",
@@ -90,16 +122,18 @@ with aba_geral:
             recorte,
             x=variavel,
             color="status",
-            barmode="overlay",
+            barmode="group",
             histnorm="percent",
-            nbins=30,
-            opacity=0.6,
+            nbins=20,
+            opacity=0.9,
+            color_discrete_map=CORES_STATUS,
+            category_orders=ORDEM_STATUS,
             labels={variavel: an.ROTULOS[variavel], "status": "Status"},
             title=f"Distribuição de {an.ROTULOS[variavel]} por status",
         )
         figura.update_yaxes(title="% do grupo")
-        st.plotly_chart(figura, width="stretch")
-        st.dataframe(an.resumo_por_status(recorte, variavel), hide_index=True, width="stretch")
+        st.plotly_chart(padronizar(figura), width="stretch")
+        st.dataframe(tabela_br(an.resumo_por_status(recorte, variavel), 3), hide_index=True, width="stretch")
 
 with aba_comparacoes:
     selo_amostra(n_recorte, n_total)
@@ -120,13 +154,17 @@ with aba_comparacoes:
                     array=taxas["ic_sup"] - taxas["taxa"],
                     arrayminus=taxas["taxa"] - taxas["ic_inf"],
                 ),
-                text=taxas["n"].map(lambda n: f"n = {n}"),
+                text=taxas["n"].map(lambda n: f"n = {formatar_numero(n, 0)}"),
                 textposition="inside",
+                insidetextanchor="start",
+                marker_color=COR_PRINCIPAL,
+                error_y_color=COR_REFERENCIA,
             )
         )
         figura.add_hline(
             y=recorte["is_churned"].mean(),
             line_dash="dash",
+            line_color=COR_REFERENCIA,
             annotation_text="taxa do recorte",
             annotation_position="top left",
         )
@@ -136,12 +174,14 @@ with aba_comparacoes:
             yaxis_title="Taxa de cancelamento",
             yaxis_tickformat=".0%",
         )
-        st.plotly_chart(figura, width="stretch")
+        st.plotly_chart(padronizar(figura), width="stretch")
         pequenos = taxas[taxas["n"] < an.N_MINIMO]
         if not pequenos.empty:
             st.caption(f"Grupos com n < {an.N_MINIMO}: " + ", ".join(pequenos[grupo]))
         st.dataframe(
-            taxas.rename(columns={"n": "usuários", "eventos": "cancelados", "taxa": "taxa", "ic_inf": "IC95 inf", "ic_sup": "IC95 sup"}),
+            tabela_br(
+                taxas.rename(columns={"n": "usuários", "eventos": "cancelados", "ic_inf": "IC95 inf", "ic_sup": "IC95 sup"})
+            ),
             hide_index=True,
             width="stretch",
         )
@@ -158,15 +198,17 @@ with aba_comparacoes:
             y=variavel_box,
             color="status",
             points="suspectedoutliers",
+            color_discrete_map=CORES_STATUS,
+            category_orders=ORDEM_STATUS,
             labels={variavel_box: an.ROTULOS[variavel_box], "status": "Status"},
             title=f"{an.ROTULOS[variavel_box]} por status",
         )
-        st.plotly_chart(figura_box, width="stretch")
+        st.plotly_chart(padronizar(figura_box), width="stretch")
 
 with aba_testes:
     selo_amostra(n_recorte, n_total)
     st.caption(
-        f"α = {an.ALFA:.2f}. Correção de Holm aplicada separadamente às famílias confirmatória (H) e exploratória (E). "
+        f"α = {formatar_numero(an.ALFA, 2)}. Correção de Holm aplicada separadamente às famílias confirmatória (H) e exploratória (E). "
         f"Testes exigem n ≥ {an.N_MINIMO} por grupo e frequências esperadas ≥ 5."
     )
     st.dataframe(an.HIPOTESES, hide_index=True, width="stretch")
@@ -193,21 +235,12 @@ with aba_testes:
                 "decisão (α = 0,05, Holm)",
             ]
         ].copy()
+        casas = {"estatística": 3, "gl": 1, "valor do efeito": 3, "valor da estimativa": 4, "IC95 inf": 4, "IC95 sup": 4, "n": 0}
+        for coluna, digitos in casas.items():
+            exibicao[coluna] = exibicao[coluna].map(lambda v, d=digitos: "-" if pd.isna(v) else formatar_numero(float(v), d))
         for coluna in ["p", "p Holm", "p Mann-Whitney"]:
             exibicao[coluna] = exibicao[coluna].map(formatar_p)
-        st.dataframe(
-            exibicao,
-            hide_index=True,
-            width="stretch",
-            column_config={
-                "estatística": st.column_config.NumberColumn(format="%.3f"),
-                "gl": st.column_config.NumberColumn(format="%.1f"),
-                "valor do efeito": st.column_config.NumberColumn(format="%.3f"),
-                "valor da estimativa": st.column_config.NumberColumn(format="%.4f"),
-                "IC95 inf": st.column_config.NumberColumn(format="%.4f"),
-                "IC95 sup": st.column_config.NumberColumn(format="%.4f"),
-            },
-        )
+        st.dataframe(exibicao, hide_index=True, width="stretch")
         medias = testes[(testes["efeito"] == "g de Hedges") & (testes["situação"] == "calculado")]
         if not medias.empty:
             figura = go.Figure(
@@ -215,51 +248,46 @@ with aba_testes:
                     x=medias["valor do efeito"],
                     y=medias["id"],
                     mode="markers",
-                    marker=dict(size=10),
+                    marker=dict(size=11, color=COR_PRINCIPAL),
                     error_x=dict(
                         type="data",
                         symmetric=False,
                         array=medias["efeito IC sup"] - medias["valor do efeito"],
                         arrayminus=medias["valor do efeito"] - medias["efeito IC inf"],
+                        color=COR_PRINCIPAL,
                     ),
                 )
             )
-            figura.add_vline(x=0, line_dash="dash")
+            figura.add_vline(x=0, line_dash="dash", line_color=COR_REFERENCIA)
             for limite in (-0.2, 0.2):
-                figura.add_vline(x=limite, line_dash="dot", line_color="gray")
+                figura.add_vline(x=limite, line_dash="dot", line_color="#999999")
             figura.update_layout(
                 title="g de Hedges com IC95% (linhas pontilhadas: ±0,2)",
                 xaxis_title="g de Hedges (cancelados - ativos)",
                 yaxis_title="Teste",
-                height=320,
             )
-            st.plotly_chart(figura, width="stretch")
+            st.plotly_chart(padronizar(figura, 320), width="stretch")
 
 with aba_regressao:
     resumo = regressao.resumo
     st.caption(
         f"Amostra: completa, independente dos filtros. Desfecho: {an.ROTULOS[an.DESFECHO]}. "
-        f"Treino {resumo['n treino']} / teste {resumo['n teste']}, semente {resumo['semente']}. "
+        f"Treino {formatar_numero(resumo['n treino'], 0)} / teste {formatar_numero(resumo['n teste'], 0)}, semente {resumo['semente']}. "
         f"Categorias de referência: plano Free, dispositivo Desktop."
     )
     c1, c2 = st.columns([1, 1])
     c1.subheader("Desempenho no teste")
-    c1.dataframe(
-        regressao.metricas,
-        hide_index=True,
-        width="stretch",
-        column_config={c: st.column_config.NumberColumn(format="%.4f") for c in ["R²", "MAE", "RMSE"]},
-    )
+    c1.dataframe(tabela_br(regressao.metricas), hide_index=True, width="stretch")
     c2.subheader("Ajuste no treino")
     c2.dataframe(
         pd.DataFrame(
             {
                 "medida": ["R²", "R² ajustado", "F", "gl (modelo, resíduo)", "p do F", "p Breusch-Pagan", "p Jarque-Bera"],
                 "valor": [
-                    f"{resumo['R² treino']:.4f}",
-                    f"{resumo['R² ajustado treino']:.4f}",
-                    f"{resumo['F']:.3f}",
-                    f"{resumo['gl modelo']:.0f}, {resumo['gl resíduo']:.0f}",
+                    formatar_numero(resumo["R² treino"], 4),
+                    formatar_numero(resumo["R² ajustado treino"], 4),
+                    formatar_numero(resumo["F"], 3),
+                    f"{resumo['gl modelo']:.0f}; {formatar_numero(resumo['gl resíduo'], 0)}",
                     formatar_p(resumo["p do F"]),
                     formatar_p(resumo["p Breusch-Pagan"]),
                     formatar_p(resumo["p Jarque-Bera"]),
@@ -276,55 +304,60 @@ with aba_regressao:
             x=coeficientes["coeficiente"],
             y=coeficientes["termo"],
             mode="markers",
-            marker=dict(size=10),
+            marker=dict(size=11, color=COR_PRINCIPAL),
             error_x=dict(
                 type="data",
                 symmetric=False,
                 array=coeficientes["IC95 sup"] - coeficientes["coeficiente"],
                 arrayminus=coeficientes["coeficiente"] - coeficientes["IC95 inf"],
+                color=COR_PRINCIPAL,
             ),
         )
     )
-    figura.add_vline(x=0, line_dash="dash")
-    figura.update_layout(title="Coeficientes com IC95% (min/dia por unidade do preditor)", xaxis_title="Coeficiente", height=420)
-    st.plotly_chart(figura, width="stretch")
+    figura.add_vline(x=0, line_dash="dash", line_color=COR_REFERENCIA)
+    figura.update_layout(title="Coeficientes com IC95% (min/dia por unidade do preditor)", xaxis_title="Coeficiente")
+    st.plotly_chart(padronizar(figura, 420), width="stretch")
     with st.expander("Tabela de coeficientes"):
         tabela_coef = regressao.coeficientes.copy()
         tabela_coef["p"] = tabela_coef["p"].map(formatar_p)
-        st.dataframe(tabela_coef, hide_index=True, width="stretch")
+        st.dataframe(tabela_br(tabela_coef), hide_index=True, width="stretch")
 
     r1, r2 = st.columns(2)
     figura_obs = px.scatter(
         regressao.teste,
         x="previsto",
         y="observado",
-        opacity=0.4,
+        opacity=0.35,
+        color_discrete_sequence=[COR_PRINCIPAL],
         title="Observado x previsto (conjunto de teste)",
         labels={"previsto": "Previsto (min/dia)", "observado": "Observado (min/dia)"},
     )
     limites = [regressao.teste["observado"].min(), regressao.teste["observado"].max()]
-    figura_obs.add_trace(go.Scatter(x=limites, y=limites, mode="lines", line=dict(dash="dash"), name="y = x"))
-    r1.plotly_chart(figura_obs, width="stretch")
+    figura_obs.add_trace(
+        go.Scatter(x=limites, y=limites, mode="lines", line=dict(dash="dash", color=COR_REFERENCIA), name="y = x")
+    )
+    r1.plotly_chart(padronizar(figura_obs), width="stretch")
     figura_res = px.scatter(
         regressao.teste,
         x="previsto",
         y="resíduo",
-        opacity=0.4,
+        opacity=0.35,
+        color_discrete_sequence=[COR_PRINCIPAL],
         title="Resíduos x previsto (conjunto de teste)",
         labels={"previsto": "Previsto (min/dia)", "resíduo": "Resíduo (min/dia)"},
     )
-    figura_res.add_hline(y=0, line_dash="dash")
-    r2.plotly_chart(figura_res, width="stretch")
-    st.plotly_chart(
-        px.histogram(
-            regressao.teste,
-            x="resíduo",
-            nbins=40,
-            title="Distribuição dos resíduos (conjunto de teste)",
-            labels={"resíduo": "Resíduo (min/dia)"},
-        ),
-        width="stretch",
+    figura_res.add_hline(y=0, line_dash="dash", line_color=COR_REFERENCIA)
+    r2.plotly_chart(padronizar(figura_res), width="stretch")
+    figura_hist = px.histogram(
+        regressao.teste,
+        x="resíduo",
+        nbins=40,
+        color_discrete_sequence=[COR_PRINCIPAL],
+        title="Distribuição dos resíduos (conjunto de teste)",
+        labels={"resíduo": "Resíduo (min/dia)"},
     )
+    figura_hist.update_yaxes(title="Usuários")
+    st.plotly_chart(padronizar(figura_hist), width="stretch")
 
     st.subheader("Previsão para um novo usuário")
     with st.form("previsao"):
@@ -349,17 +382,19 @@ with aba_regressao:
     )
     previsao = an.prever(regressao, novo).iloc[0]
     p1, p2, p3 = st.columns(3)
-    p1.metric("Previsão do modelo", f"{previsao['previsto (min/dia)']:.1f} min/dia")
-    p1.caption(f"IC95% da média: {previsao['IC95 da média inf']:.1f} a {previsao['IC95 da média sup']:.1f}")
-    p2.metric("Referência (média do treino)", f"{resumo['média do treino']:.1f} min/dia")
+    p1.metric("Previsão do modelo", f"{formatar_numero(previsao['previsto (min/dia)'])} min/dia")
+    p1.caption(
+        f"IC95% da média: {formatar_numero(previsao['IC95 da média inf'])} a {formatar_numero(previsao['IC95 da média sup'])}"
+    )
+    p2.metric("Referência (média do treino)", f"{formatar_numero(resumo['média do treino'])} min/dia")
     p3.metric(
-        "Intervalo de predição 95% (empírico)",
-        f"{max(previsao['intervalo empírico inf'], 0):.0f} a {previsao['intervalo empírico sup']:.0f}",
+        "Intervalo de predição 95%",
+        f"{formatar_numero(max(previsao['intervalo empírico inf'], 0), 0)} a {formatar_numero(previsao['intervalo empírico sup'], 0)}",
     )
     p3.caption(
-        "Quantis 2,5% e 97,5% dos resíduos do treino somados à previsão. "
-        f"Intervalo t (normalidade): {max(previsao['intervalo de predição inf'], 0):.0f} a "
-        f"{previsao['intervalo de predição sup']:.0f}. Limites inferiores truncados em 0."
+        "Empírico: quantis 2,5% e 97,5% dos resíduos do treino somados à previsão. "
+        f"Intervalo t (normalidade): {formatar_numero(max(previsao['intervalo de predição inf'], 0), 0)} a "
+        f"{formatar_numero(previsao['intervalo de predição sup'], 0)}. Limites inferiores truncados em 0."
     )
 
 with aba_dados:
@@ -377,7 +412,7 @@ O autor descreve o conjunto como **gerado sinteticamente**. Não são dados ofic
     st.subheader("Validação do esquema")
     st.dataframe(an.validar_esquema(bruto), hide_index=True, width="stretch")
     st.subheader("Valores extremos (critério de 1,5 IQR)")
-    st.dataframe(an.valores_extremos(bruto), hide_index=True, width="stretch")
+    st.dataframe(tabela_br(an.valores_extremos(bruto), 2), hide_index=True, width="stretch")
     st.subheader("Consistência entre plano, escuta offline e anúncios")
     st.dataframe(an.consistencia_plano(bruto), hide_index=True, width="stretch")
     with st.expander("Amostra das linhas do recorte"):
