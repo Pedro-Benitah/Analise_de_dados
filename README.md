@@ -4,7 +4,7 @@ Projeto da atividade **PROJETO DASHBOARD** (Dependência Estatística e Probabil
 
 **Pergunta:** os hábitos de escuta (tempo de escuta, taxa de pulos, músicas por dia) e o tipo de plano estão associados ao cancelamento? E esses hábitos preveem o tempo diário de escuta de um novo usuário melhor que uma estimativa ingênua?
 
-**Demonstração online:** _a publicar_
+**Demonstração online:** [spotify-churn-dashboard-pb.streamlit.app](https://spotify-churn-dashboard-pb.streamlit.app/), publicada a partir da branch `master` no Streamlit Community Cloud com Python 3.11. Em plano gratuito, o app hiberna depois de um período sem uso. Se aparecer a tela de hibernação, clique em "Yes, get this app back up!" e aguarde cerca de 1 minuto.
 
 ## Arquivos
 
