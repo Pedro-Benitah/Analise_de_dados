@@ -77,7 +77,7 @@ Ou abra-o interativamente com `python -m jupyter notebook Norm.ipynb`.
 ## Métodos
 
 - **Qualidade dos dados:** esquema, tipos, ausentes, duplicatas, unicidade de `user_id`, domínios e valores extremos (1,5 × IQR). Nenhuma linha precisou ser removida ou imputada. As justificativas estão no notebook.
-- **Engenharia de variáveis:** `min_por_musica`, `faixa_etaria`, `plano_pago` e `status`.
+- **Engenharia de variáveis:** `faixa_etaria`, `plano_pago` e `status`. A variável `min_por_musica` (tempo de escuta ÷ músicas por dia) revelou que as duas colunas não são coerentes entre si: só 43% dos usuários ficam entre 2 e 6 minutos por música, e cerca de 29% têm valores implausíveis. Por isso ela é usada apenas como checagem de qualidade, e não nas análises.
 - **Testes de hipótese (α = 0,05, bilaterais):**
   - t de Welch, com Mann-Whitney como checagem de robustez.
   - Qui-quadrado de independência.
@@ -118,3 +118,4 @@ O painel mostra tabelas, gráficos e cálculos com rótulos neutros. A interpret
 - Estudo transversal e observacional: associações não indicariam causa.
 - O CSV não tem datas. Por isso, a previsão é feita para **novos usuários**, e não para períodos futuros.
 - `offline_listening` e `ads_listened_per_week` são determinados pelo plano e não podem ser separados dele.
+- `listening_time` e `songs_played_per_day` foram geradas de forma independente e não combinam entre si para cerca de 29% dos usuários.
