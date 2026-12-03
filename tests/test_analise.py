@@ -44,6 +44,16 @@ def test_variaveis_criadas(dados):
     assert set(dados["status"]) == set(an.STATUS.values())
 
 
+def test_coerencia_min_por_musica(bruto):
+    tabela = an.coerencia_min_por_musica(bruto).set_index("minutos por música")
+    assert tabela["usuários"].sum() == len(bruto)
+    assert tabela["% dos usuários"].sum() == pytest.approx(100)
+    assert tabela.loc["2 a 6 min (duração típica)", "usuários"] == 3449
+    assert tabela.loc["menos de 1 min (implausível)", "usuários"] == 1118
+    assert tabela.loc["mais de 10 min (implausível)", "usuários"] == 1180
+    assert "min_por_musica" not in an.COLUNAS_NUMERICAS
+
+
 def test_plano_determina_offline_e_anuncios(bruto):
     gratuito = bruto["subscription_type"] == "Free"
     assert (bruto.loc[gratuito, "offline_listening"] == 0).all()

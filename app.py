@@ -406,7 +406,7 @@ O autor descreve o conjunto como **gerado sinteticamente**. Não são dados ofic
 **Unidades declaradas na fonte:** `listening_time` em minutos por dia; `songs_played_per_day` em músicas por dia;
 `skip_rate` como fração de músicas puladas; `ads_listened_per_week` em anúncios por semana; `is_churned` 0 = ativo, 1 = cancelado.
 
-**Variáveis criadas:** `min_por_musica` = tempo de escuta / músicas por dia; `faixa_etaria`; `plano_pago` (Free = 0).
+**Variáveis criadas:** `faixa_etaria`; `plano_pago` (Free = 0); `min_por_musica` = tempo de escuta / músicas por dia, usada só como checagem de coerência entre as duas colunas.
 """
     )
     st.subheader("Validação do esquema")
@@ -415,5 +415,7 @@ O autor descreve o conjunto como **gerado sinteticamente**. Não são dados ofic
     st.dataframe(tabela_br(an.valores_extremos(bruto), 2), hide_index=True, width="stretch")
     st.subheader("Consistência entre plano, escuta offline e anúncios")
     st.dataframe(an.consistencia_plano(bruto), hide_index=True, width="stretch")
+    st.subheader("Coerência entre tempo de escuta e músicas por dia (minutos por música)")
+    st.dataframe(tabela_br(an.coerencia_min_por_musica(bruto), 1), hide_index=True, width="stretch")
     with st.expander("Amostra das linhas do recorte"):
         st.dataframe(recorte.head(50), hide_index=True, width="stretch")

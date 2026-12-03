@@ -37,7 +37,15 @@ COLUNAS_NUMERICAS = [
     "songs_played_per_day",
     "skip_rate",
     "ads_listened_per_week",
-    "min_por_musica",
+]
+
+FAIXAS_MIN_POR_MUSICA = [0, 1, 2, 6, 10, np.inf]
+ROTULOS_MIN_POR_MUSICA = [
+    "menos de 1 min (implausível)",
+    "1 a 2 min",
+    "2 a 6 min (duração típica)",
+    "6 a 10 min",
+    "mais de 10 min (implausível)",
 ]
 
 ROTULOS = {
@@ -149,6 +157,14 @@ def consistencia_plano(df):
         )
         .reset_index()
     )
+
+
+def coerencia_min_por_musica(df):
+    minutos = df["listening_time"] / df["songs_played_per_day"]
+    faixas = pd.cut(minutos, bins=FAIXAS_MIN_POR_MUSICA, labels=ROTULOS_MIN_POR_MUSICA, right=False)
+    tabela = faixas.value_counts(sort=False).rename_axis("minutos por música").reset_index(name="usuários")
+    tabela["% dos usuários"] = 100 * tabela["usuários"] / len(df)
+    return tabela
 
 
 def preparar_dados(df):
